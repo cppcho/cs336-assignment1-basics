@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 import json
 import base64
+import time
 
 from cs336_basics.bpe import train_bpe
 
@@ -26,6 +27,9 @@ def main():
     print(f"num_workers: {args.num_workers}")
     print(f"special_tokens: {", ".join(args.special_tokens)}")
 
+    start_wall = time.perf_counter()
+    start_cpu = time.process_time()
+
     vocab, merges = train_bpe(
         input_path=args.input_path,
         vocab_size=args.vocab_size,
@@ -39,6 +43,11 @@ def main():
     with open(args.output_dir / "bpe_str.json", "w", encoding="utf-8") as f:
         json.dump({ "vocab": vocab, "merges": merges }, f, default=readable_bytes_encoder, indent=2, ensure_ascii=False)
 
+    wall_time = time.perf_counter() - start_wall
+    cpu_time = time.process_time() - start_cpu
+
+    print(f"Wall clock time : {wall_time:.4f} s")
+    print(f"CPU time        : {cpu_time:.4f} s")
     print(f"Saved output to : {args.output_dir}")
 
 def parse_args() -> argparse.Namespace:
@@ -69,7 +78,6 @@ def parse_args() -> argparse.Namespace:
             default=1
             )
     return parser.parse_args()
-
 
 if __name__ == "__main__":
     main()
