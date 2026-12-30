@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import regex
+from collections import defaultdict
 
 """Given the path to an input corpus, run train a BPE tokenizer and
 output its vocabulary and merges.
@@ -46,33 +47,66 @@ def train_bpe(
     merges: list[tuple[bytes, bytes]] = []
 
     # Initial vocabs (256 bytes + special tokens)
-    count = 0
+    next_token_id = 0
     for t in special_tokens:
-        vocab[count] = t.encode('utf-8')
-        count += 1
+        vocab[next_token_id] = t.encode('utf-8')
+        next_token_id += 1
 
     for i in range(256):
-        vocab[count] = bytes([i])
-        count += 1
+        vocab[next_token_id] = bytes([i])
+        next_token_id += 1
 
-    
-    # split the text into pretokens (list of bytes -> count)
-    pretokens: dict[tuple[bytes, ...], int] = dict()
+    # split the text into pre-tokens (list of bytes -> count)
+    pretoken_counts: dict[tuple[bytes, ...], int] = defaultdict(int)
     for part in parts:
         for match in regex.finditer(PAT, part):
             k = tuple(bytes([b]) for b in match.group().encode('utf-8'))
-            if k not in pretokens:
-                pretokens[k] = 0
-            pretokens[k] += 1
+            pretoken_counts[k] += 1
 
-    print(pretokens)
+    # pair to count
+    pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
+    for p, c in pretoken_counts.items():
+        for i in range(len(p) - 1):
+            pair_counts[p[i], p[i+1]] += c
 
     # 1. pretokenize list (pre-token in bytes list -> count) 
-    # 2. freq list: pair -> count
+    # 2. pair list: pair -> count
     # 3. add largest count to the vocab
     # 4. update the pretoken list 
-    # 5. update the freq list
+    # 5. update the pair list
+    while len(vocab) < vocab_size and pair_counts:
+        # find pair with the largest count, preferring the lexicographically greater pair
+        most_common_pair, most_common_pair_count = max(
+            pair_counts.items(),
+            key=lambda item: (item[1], item[0]),
+        )
+
+        vocab[next_token_id] = most_common_pair[0] + most_common_pair[1]
+        next_token_id += 1
+        merges.append(most_common_pair)
+
+        # Update the pretoken_counts
+        tmp_pretoken_counts = dict()
+        for pretoken in pretoken_counts.keys():
+            tmp = []
+            i = 0
+            while i < len(pretoken):
+                if i < len(pretoken) - 1 and pretoken[i] == most_common_pair[0] and pretoken[i+1] == most_common_pair[1]:
+                    tmp.append(most_common_pair[0] + most_common_pair[1])
+                    i += 1
+                else:
+                    tmp.append(pretoken[i])
+                i += 1
+            tmp_pretoken_counts[tuple(tmp)] = pretoken_counts[pretoken]
+        pretoken_counts = tmp_pretoken_counts
+
+        # update the pair list
+        tmp_pair_counts = defaultdict(int)
+        for p, c in pretoken_counts.items():
+            for i in range(len(p) - 1):
+                tmp_pair_counts[p[i], p[i+1]] += c
+
+        pair_counts = tmp_pair_counts
     
     return vocab, merges
-
 
