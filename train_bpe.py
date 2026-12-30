@@ -3,8 +3,16 @@ from pathlib import Path
 import json
 import base64
 import time
+import resource
+import sys
 
 from cs336_basics.bpe import train_bpe
+
+def get_peak_rss_mb() -> float:
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return rss / (1024 * 1024)
+    return rss / 1024
 
 def bytes_encoder(obj):
     if isinstance(obj, bytes):
@@ -46,8 +54,11 @@ def main():
     wall_time = time.perf_counter() - start_wall
     cpu_time = time.process_time() - start_cpu
 
+    peak_rss_mb = get_peak_rss_mb()
+
     print(f"Wall clock time : {wall_time:.4f} s")
     print(f"CPU time        : {cpu_time:.4f} s")
+    print(f"Peak OS RSS     : {peak_rss_mb:.2f} MB")
     print(f"Saved output to : {args.output_dir}")
 
 def parse_args() -> argparse.Namespace:
