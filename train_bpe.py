@@ -23,12 +23,14 @@ def main():
     print(f"input_path: {args.input_path}")
     print(f"output_dir: {args.output_dir}")
     print(f"vocab_size: {args.vocab_size}")
+    print(f"num_workers: {args.num_workers}")
     print(f"special_tokens: {", ".join(args.special_tokens)}")
 
     vocab, merges = train_bpe(
         input_path=args.input_path,
         vocab_size=args.vocab_size,
         special_tokens=args.special_tokens,
+        num_workers=args.num_workers,
     )
 
     with open(args.output_dir / "bpe.json", "w") as f:
@@ -60,6 +62,11 @@ def parse_args() -> argparse.Namespace:
             "--special-tokens",
             nargs="+",
             default=["<|endoftext|>"],
+            )
+    parser.add_argument(
+            "--num-workers",
+            type=int,
+            default=1
             )
     return parser.parse_args()
 

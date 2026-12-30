@@ -9,6 +9,7 @@ import itertools
 # https://github.com/openai/tiktoken/pull/234/changes
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 ENDOFTEXT = "<|endoftext|>"
+TARGET_CHUNK_SIZE = 32 * 1024
 
 """Given the path to an input corpus, run train a BPE tokenizer and
 output its vocabulary and merges.
@@ -35,6 +36,7 @@ def train_bpe(
     input_path: str | os.PathLike,
     vocab_size: int,
     special_tokens: list[str],
+    num_workers: int,
 ) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
     vocab: dict[int, bytes] = {}
     merges: list[tuple[bytes, bytes]] = []
@@ -55,7 +57,7 @@ def train_bpe(
     pair_to_pretoken_ids: dict[tuple[bytes, bytes], set[int]] = defaultdict(set)
     pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
 
-    pretoken_counts = _pretokenize(input_path, special_tokens)
+    pretoken_counts = _pretokenize(input_path, special_tokens, num_workers)
     for p, c in pretoken_counts.items():
         pretoken_list.append(tuple(bytes([b]) for b in p.encode('utf-8')))
         i = len(pretoken_list) - 1
@@ -114,24 +116,22 @@ def train_bpe(
 def _pretokenize(
     input_path: str | os.PathLike,
     special_tokens: list[str],
+    num_workers: int,
 ) -> dict[str, int]:
     pretoken_counts: dict[str, int] = defaultdict(int)
 
     boundaries = []
     with open(input_path, "rb") as f:
-        if ENDOFTEXT not in special_tokens:
+        file_size = _file_size(f)
+        if ENDOFTEXT not in special_tokens or num_workers <= 1:
             boundaries.append(0)
-            # Get total file size in bytes
-            f.seek(0, os.SEEK_END)
-            boundaries.append(f.tell())
-            f.seek(0)
+            boundaries.append(file_size)
         else:
-            num_processes = 4
-            boundaries = _find_chunk_boundaries(f, num_processes, ENDOFTEXT.encode("utf-8"))
+            num_chunks = max(file_size // TARGET_CHUNK_SIZE, num_workers)
+            boundaries = _find_chunk_boundaries(f, num_chunks, ENDOFTEXT.encode("utf-8"))
 
     if len(boundaries) > 2:
-        MAX_WORKERS = 4
-        with concurrent.futures.ProcessPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=num_workers) as executor:
              chunk_dicts = executor.map(
                 _pretokenize_chunk,
                 itertools.repeat(input_path),
@@ -172,6 +172,13 @@ def _pretokenize_chunk(
 
     return result
 
+def _file_size(file: BinaryIO) -> int:
+    # Get total file size in bytes
+    file.seek(0, os.SEEK_END)
+    file_size = file.tell()
+    file.seek(0)
+    return file_size
+
 def _find_chunk_boundaries(
     file: BinaryIO,
     desired_num_chunks: int,
@@ -183,10 +190,7 @@ def _find_chunk_boundaries(
     """
     assert isinstance(split_special_token, bytes), "Must represent special token as a bytestring"
 
-    # Get total file size in bytes
-    file.seek(0, os.SEEK_END)
-    file_size = file.tell()
-    file.seek(0)
+    file_size = _file_size(file)
 
     chunk_size = file_size // desired_num_chunks
 
