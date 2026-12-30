@@ -64,14 +64,13 @@ def train_bpe(
     pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
 
 
-    pretoken_counts: dict[tuple[bytes, ...], int] = defaultdict(int)
+    pretoken_counts: dict[str, int] = defaultdict(int)
     for part in parts:
         for match in regex.finditer(PAT, part):
-            k = tuple(bytes([b]) for b in match.group().encode('utf-8'))
-            pretoken_counts[k] += 1
+            pretoken_counts[match.group()] += 1
 
     for p, c in pretoken_counts.items():
-        pretoken_list.append(p)
+        pretoken_list.append(tuple(bytes([b]) for b in p.encode('utf-8')))
         i = len(pretoken_list) - 1
         pretoken_id_to_counts[i] = c
 
