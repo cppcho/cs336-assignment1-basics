@@ -81,11 +81,31 @@ Resource requirements: ≤ 30 minutes (no GPUs), ≤ 30 GB RAM
 
 **Answer:**
 
+around 1 min wall clock time and 230 os rss peak.
+the longest token is " responsibility" or " disappointment" or " accomplishment"
+
+```
+❯ uv run ./train_bpe.py --input-path data/TinyStoriesV2-GPT4-train.txt --vocab-size 10000 --output-dir outputs/ts-train --num-workers 8
+input_path: data/TinyStoriesV2-GPT4-train.txt
+output_dir: outputs/ts-train
+vocab_size: 10000
+num_workers: 8
+special_tokens: <|endoftext|>
+Wall clock time         : 64.5196 s
+CPU time                : 54.2119 s
+Peak OS RSS (self)      : 230.62 MB
+Peak OS RSS (children)  : 29.78 MB
+Saved output to         : outputs/ts-train
+```
+
 **(b)** Profile your code. What part of the tokenizer training process takes the most time?
 
 *Deliverable: A one-to-two sentence response.*
 
 **Answer:**
+
+the part that break text into pretoken + count took most time
+the second is the finding the max count of the next pair
 
 ### Problem (`train_bpe_expts_owt`): BPE Training on OpenWebText (2 points)
 
