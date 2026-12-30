@@ -10,7 +10,7 @@ def bytes_encoder(obj):
         return base64.b64encode(obj).decode("ascii")
     raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
 
-def readabable_bytes_encoder(obj):
+def readable_bytes_encoder(obj):
     if isinstance(obj, bytes):
         return obj.decode("utf-8", errors="backslashreplace")
     raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
@@ -34,8 +34,8 @@ def main():
     with open(args.output_dir / "bpe.json", "w") as f:
         json.dump({ "vocab": vocab, "merges": merges }, f, default=bytes_encoder, indent=2)
 
-    with open(args.output_dir / "bpe_str.json", "w") as f:
-        json.dump({ "vocab": vocab, "merges": merges }, f, default=readabable_bytes_encoder, indent=2)
+    with open(args.output_dir / "bpe_str.json", "w", encoding="utf-8") as f:
+        json.dump({ "vocab": vocab, "merges": merges }, f, default=readable_bytes_encoder, indent=2, ensure_ascii=False)
 
     print(f"Saved output to : {args.output_dir}")
 
@@ -49,7 +49,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
             "--output-dir",
             type=Path,
-            default=Path.cwd(),
+            default=Path("./outputs"),
             )
     parser.add_argument(
             "--vocab-size",
