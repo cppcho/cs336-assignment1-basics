@@ -1,0 +1,68 @@
+import argparse
+from pathlib import Path
+import json
+import base64
+
+from cs336_basics.bpe import train_bpe
+
+def bytes_encoder(obj):
+    if isinstance(obj, bytes):
+        return base64.b64encode(obj).decode("ascii")
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+def readabable_bytes_encoder(obj):
+    if isinstance(obj, bytes):
+        return obj.decode("utf-8", errors="backslashreplace")
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+def main():
+    args = parse_args()
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    # main logic
+    print(f"input_path: {args.input_path}")
+    print(f"output_dir: {args.output_dir}")
+    print(f"vocab_size: {args.vocab_size}")
+    print(f"special_tokens: {", ".join(args.special_tokens)}")
+
+    vocab, merges = train_bpe(
+        input_path=args.input_path,
+        vocab_size=args.vocab_size,
+        special_tokens=args.special_tokens,
+    )
+
+    with open(args.output_dir / "bpe.json", "w") as f:
+        json.dump({ "vocab": vocab, "merges": merges }, f, default=bytes_encoder, indent=2)
+
+    with open(args.output_dir / "bpe_str.json", "w") as f:
+        json.dump({ "vocab": vocab, "merges": merges }, f, default=readabable_bytes_encoder, indent=2)
+
+    print(f"Saved output to : {args.output_dir}")
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+            "--input-path",
+            type=Path,
+            required=True,
+            )
+    parser.add_argument(
+            "--output-dir",
+            type=Path,
+            default=Path.cwd(),
+            )
+    parser.add_argument(
+            "--vocab-size",
+            type=int,
+            required=True,
+            )
+    parser.add_argument(
+            "--special-tokens",
+            nargs="+",
+            default=["<|endoftext|>"],
+            )
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    main()
