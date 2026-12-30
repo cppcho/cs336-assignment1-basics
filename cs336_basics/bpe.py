@@ -28,6 +28,6 @@ def train_bpe(
 ) -> tuple[dict[int, bytes], list[tuple[bytes, bytes]]]:
     print(f"input_path=#{input_path}, vocab_size=#{vocab_size}, special_tokens=#{special_tokens}")
 
-    # TODO
+    # TODO:
 
     return (dict(), list())
