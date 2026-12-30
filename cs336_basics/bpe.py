@@ -1,12 +1,14 @@
 import os
-from pathlib import Path
-from numpy import byte, datetime_as_string
 import regex
 from typing import BinaryIO
 from collections import defaultdict
+import concurrent
+import concurrent.futures
+import itertools
 
 # https://github.com/openai/tiktoken/pull/234/changes
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+ENDOFTEXT = "<|endoftext|>"
 
 """Given the path to an input corpus, run train a BPE tokenizer and
 output its vocabulary and merges.
@@ -69,6 +71,7 @@ def train_bpe(
 
     while len(vocab) < vocab_size and pair_counts:
         # find pair with the largest count, preferring the lexicographically greater pair
+        # TODO: maybe use max heap
         most_common_pair, _ = max(
             pair_counts.items(),
             key=lambda item: (item[1], item[0]),
@@ -111,29 +114,50 @@ def train_bpe(
 def _pretokenize(
     input_path: str | os.PathLike,
     special_tokens: list[str],
-        ) -> dict[str, int]:
+) -> dict[str, int]:
     pretoken_counts: dict[str, int] = defaultdict(int)
-    with open(input_path, "rb") as f:
-        num_processes = 4
-        boundaries = _find_chunk_boundaries(f, num_processes, b"<|endoftext|>")
 
-        # TODO: parallelize
-        for start, end in zip(boundaries[:-1], boundaries[1:]):
-            chunk_pretoken_counts = _pretokenize_chunk(f, start, end, special_tokens)
-            for pt, c in chunk_pretoken_counts.items():
-                pretoken_counts[pt] += c
+    boundaries = []
+    with open(input_path, "rb") as f:
+        if ENDOFTEXT not in special_tokens:
+            boundaries.append(0)
+            # Get total file size in bytes
+            f.seek(0, os.SEEK_END)
+            boundaries.append(f.tell())
+            f.seek(0)
+        else:
+            num_processes = 4
+            boundaries = _find_chunk_boundaries(f, num_processes, ENDOFTEXT.encode("utf-8"))
+
+    if len(boundaries) > 2:
+        MAX_WORKERS = 4
+        with concurrent.futures.ProcessPoolExecutor(max_workers=MAX_WORKERS) as executor:
+             chunk_dicts = executor.map(
+                _pretokenize_chunk,
+                itertools.repeat(input_path),
+                boundaries[:-1],
+                boundaries[1:],
+                itertools.repeat(special_tokens),
+            )
+             for chunk_dict in chunk_dicts:
+                for pt, c in chunk_dict.items():
+                    pretoken_counts[pt] += c
+    elif len(boundaries) == 2:
+        pretoken_counts = _pretokenize_chunk(input_path, boundaries[0], boundaries[1], special_tokens)
 
     return pretoken_counts
         
 
 def _pretokenize_chunk(
-    file: BinaryIO,
+    input_path: str | os.PathLike,
     start: int,
     end: int,
     special_tokens: list[str],
     ) -> dict[str, int]:
-    file.seek(start)
-    chunk = file.read(end - start).decode("utf-8", errors="ignore")
+    chunk = ""
+    with open(input_path, "rb") as f:
+        f.seek(start)
+        chunk = f.read(end - start).decode("utf-8", errors="ignore")
 
     # handle special tokens
     parts = [ chunk ] 
