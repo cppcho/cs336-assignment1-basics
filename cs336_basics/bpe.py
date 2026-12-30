@@ -47,22 +47,21 @@ def train_bpe(
     vocab: dict[int, bytes] = {}
     merges: list[tuple[bytes, bytes]] = []
 
+    def add_vocab(v: bytes):
+        vocab[len(vocab)] = v
+
     # Initial vocabs (256 bytes + special tokens)
-    next_token_id = 0
     for t in special_tokens:
-        vocab[next_token_id] = t.encode('utf-8')
-        next_token_id += 1
+        add_vocab(t.encode('utf-8'))
 
     for i in range(256):
-        vocab[next_token_id] = bytes([i])
-        next_token_id += 1
+        add_vocab(bytes([i]))
 
     # split the text into pre-tokens (list of bytes -> count)
     pretoken_list: list[tuple[bytes, ...]] = list()          # index is stable
     pretoken_id_to_counts: dict[int, int] = defaultdict(int) # index and value is stable
     pair_to_pretoken_ids: dict[tuple[bytes, bytes], set[int]] = defaultdict(set)
     pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
-
 
     pretoken_counts: dict[str, int] = defaultdict(int)
     for part in parts:
@@ -84,13 +83,12 @@ def train_bpe(
 
     while len(vocab) < vocab_size and pair_counts:
         # find pair with the largest count, preferring the lexicographically greater pair
-        most_common_pair, most_common_pair_count = max(
+        most_common_pair, _ = max(
             pair_counts.items(),
             key=lambda item: (item[1], item[0]),
         )
 
-        vocab[next_token_id] = most_common_pair[0] + most_common_pair[1]
-        next_token_id += 1
+        add_vocab(most_common_pair[0] + most_common_pair[1])
         merges.append(most_common_pair)
 
         # Update the pretoken_counts
