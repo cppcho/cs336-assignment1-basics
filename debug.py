@@ -1,6 +1,7 @@
 import json
 import base64
 
+
 def main():
     with open("outputs/owt-train/bpe.json", encoding="utf-8") as f:
         data = json.load(f)
@@ -17,4 +18,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

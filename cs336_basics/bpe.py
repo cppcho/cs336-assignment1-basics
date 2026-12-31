@@ -1,10 +1,11 @@
-import os
-import regex
-from typing import BinaryIO
-from collections import defaultdict
 import concurrent
 import concurrent.futures
 import itertools
+import os
+from collections import defaultdict
+from typing import BinaryIO
+
+import regex
 
 # https://github.com/openai/tiktoken/pull/234/changes
 PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
@@ -32,6 +33,8 @@ Returns:
             representing that <token1> was merged with <token2>.
             Merges are ordered by order of creation.
 """
+
+
 def train_bpe(
     input_path: str | os.PathLike,
     vocab_size: int,
@@ -46,20 +49,20 @@ def train_bpe(
 
     # Initial vocabs (256 bytes + special tokens)
     for t in special_tokens:
-        add_vocab(t.encode('utf-8'))
+        add_vocab(t.encode("utf-8"))
 
     for i in range(256):
         add_vocab(bytes([i]))
 
     # split the text into pre-tokens (list of bytes -> count)
-    pretoken_list: list[tuple[bytes, ...]] = list()          # index is stable
-    pretoken_id_to_counts: dict[int, int] = defaultdict(int) # index and value is stable
+    pretoken_list: list[tuple[bytes, ...]] = list()  # index is stable
+    pretoken_id_to_counts: dict[int, int] = defaultdict(int)  # index and value is stable
     pair_to_pretoken_ids: dict[tuple[bytes, bytes], set[int]] = defaultdict(set)
     pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
 
     pretoken_counts = _pretokenize(input_path, special_tokens, num_workers)
     for p, c in pretoken_counts.items():
-        pretoken_list.append(tuple(bytes([b]) for b in p.encode('utf-8')))
+        pretoken_list.append(tuple(bytes([b]) for b in p.encode("utf-8")))
         i = len(pretoken_list) - 1
         pretoken_id_to_counts[i] = c
 
@@ -67,7 +70,7 @@ def train_bpe(
     for pi, c in pretoken_id_to_counts.items():
         p = pretoken_list[pi]
         for i in range(len(p) - 1):
-            pair = (p[i], p[i+1])
+            pair = (p[i], p[i + 1])
             pair_counts[pair] += c
             pair_to_pretoken_ids[pair].add(pi)
 
@@ -89,7 +92,11 @@ def train_bpe(
             tmp = []
             i = 0
             while i < len(pretoken):
-                if i < len(pretoken) - 1 and pretoken[i] == most_common_pair[0] and pretoken[i+1] == most_common_pair[1]:
+                if (
+                    i < len(pretoken) - 1
+                    and pretoken[i] == most_common_pair[0]
+                    and pretoken[i + 1] == most_common_pair[1]
+                ):
                     tmp.append(most_common_pair[0] + most_common_pair[1])
                     i += 1
                 else:
@@ -98,7 +105,7 @@ def train_bpe(
 
             # minus the counts of those pairs in the target pretoken
             for i in range(len(pretoken) - 1):
-                pair = pretoken[i], pretoken[i+1]
+                pair = pretoken[i], pretoken[i + 1]
                 pair_counts[pair] -= pretoken_id_to_counts[target_pretoken_id]
                 pair_to_pretoken_ids[pair].discard(target_pretoken_id)
                 if pair_counts[pair] <= 0:
@@ -107,11 +114,12 @@ def train_bpe(
             pretoken_list[target_pretoken_id] = tuple(tmp)
             # add the new pairs
             for i in range(len(tmp) - 1):
-                pair = (tmp[i], tmp[i+1])
+                pair = (tmp[i], tmp[i + 1])
                 pair_counts[pair] += pretoken_id_to_counts[target_pretoken_id]
                 pair_to_pretoken_ids[pair].add(target_pretoken_id)
 
     return vocab, merges
+
 
 def _pretokenize(
     input_path: str | os.PathLike,
@@ -132,35 +140,35 @@ def _pretokenize(
 
     if len(boundaries) > 2:
         with concurrent.futures.ProcessPoolExecutor(max_workers=num_workers) as executor:
-             chunk_dicts = executor.map(
+            chunk_dicts = executor.map(
                 _pretokenize_chunk,
                 itertools.repeat(input_path),
                 boundaries[:-1],
                 boundaries[1:],
                 itertools.repeat(special_tokens),
             )
-             for chunk_dict in chunk_dicts:
+            for chunk_dict in chunk_dicts:
                 for pt, c in chunk_dict.items():
                     pretoken_counts[pt] += c
     elif len(boundaries) == 2:
         pretoken_counts = _pretokenize_chunk(input_path, boundaries[0], boundaries[1], special_tokens)
 
     return pretoken_counts
-        
+
 
 def _pretokenize_chunk(
     input_path: str | os.PathLike,
     start: int,
     end: int,
     special_tokens: list[str],
-    ) -> dict[str, int]:
+) -> dict[str, int]:
     chunk = ""
     with open(input_path, "rb") as f:
         f.seek(start)
         chunk = f.read(end - start).decode("utf-8", errors="ignore")
 
     # handle special tokens
-    parts = [ chunk ] 
+    parts = [chunk]
     if special_tokens:
         p = "|".join(regex.escape(d) for d in sorted(special_tokens, key=len, reverse=True))
         parts = regex.split(p, chunk)
@@ -172,12 +180,14 @@ def _pretokenize_chunk(
 
     return result
 
+
 def _file_size(file: BinaryIO) -> int:
     # Get total file size in bytes
     file.seek(0, os.SEEK_END)
     file_size = file.tell()
     file.seek(0)
     return file_size
+
 
 def _find_chunk_boundaries(
     file: BinaryIO,
@@ -221,4 +231,3 @@ def _find_chunk_boundaries(
 
     # Make sure all boundaries are unique, but might be fewer than desired_num_chunks
     return sorted(set(chunk_boundaries))
-
