@@ -1,5 +1,6 @@
+from cs336_basics.bpe import str_to_pretokens
+
 from .adapters import run_train_bpe
-from cs336_basics.bpe import find_chunk_boundaries
 
 
 def test_train_bpe(tmp_path):
@@ -18,25 +19,17 @@ newest newest newest newest newest newest
         special_tokens=["<|endoftext|>"],
     )
 
-    print(vocab)
-    print(merges)
+    assert b"low" in vocab.values()
+    assert b"lower" in vocab.values()
+    assert b"newest" in vocab.values()
+    assert (b"e", b"st") in merges
 
-    assert True
 
-
-def test_find_chunk_boundaries(tmp_path):
-    content = """
-low low low low low<|endoftext|>
-lower lower widest widest widest<|endoftext|>
-newest newest newest newest newest newest<|endoftext|>
+def test_str_to_pretokens():
+    s = """
+    hello how are you?<|endoftext|>abc
     """.strip()
 
-    p = tmp_path / "test.txt"
-    p.write_text(content, encoding="utf-8")
+    pretokens = str_to_pretokens(s, special_tokens=["<|endoftext|>"])
 
-    desired_num_chunks = 4
-    with open(p, "rb") as f:
-        boundaries = find_chunk_boundaries(f, desired_num_chunks, b"<|endoftext|>")
-        print(boundaries)
-
-    assert True
+    assert pretokens == ["hello", " how", " are", " you", "?", "<|endoftext|>", "abc"]
