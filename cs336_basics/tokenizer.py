@@ -36,7 +36,7 @@ class Tokenizer:
         self.special_tokens = special_tokens
         self.vocab_to_ids = {self.vocab[k]: k for k in self.vocab}
         self.merges_ranks = {v: i for i, v in enumerate(merges)}
-        self._pretoken_to_ids = lru_cache(maxsize=4096)(self._pretoken_to_ids_impl)
+        self._pretoken_to_ids = lru_cache(maxsize=65536)(self._pretoken_to_ids_impl)
 
     @classmethod
     def from_file(cls, bpe_filepath: str, special_tokens: list[str] | None = None):

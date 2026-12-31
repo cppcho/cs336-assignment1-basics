@@ -74,6 +74,8 @@ def measure_throughput():
 
     wall_time = time.perf_counter() - start_wall
 
+    print(t._pretoken_to_ids.cache_info())
+
     print(f"all_ids len:        {len(all_ids)}")
     print(f"Wall clock time:    {wall_time:.4f} s")
     print(f"bytes/s:            {filesize / wall_time}")
