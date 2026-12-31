@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Iterator
+from functools import lru_cache
 
 from cs336_basics.bpe import str_to_pretokens
 from cs336_basics.utils import load_bpe
@@ -7,8 +8,7 @@ from cs336_basics.utils import load_bpe
 class Tokenizer:
     vocab: dict[int, bytes]
     special_tokens: list[str] | None
-    merge_ranks: dict[tuple[bytes, bytes], int]
-    pretoken_to_ids_cache: dict[str, list[int]]
+    merges_ranks: dict[tuple[bytes, bytes], int]
 
     def __init__(
         self, vocab: dict[int, bytes], merges: list[tuple[bytes, bytes]], special_tokens: list[str] | None = None
@@ -36,47 +36,44 @@ class Tokenizer:
         self.special_tokens = special_tokens
         self.vocab_to_ids = {self.vocab[k]: k for k in self.vocab}
         self.merges_ranks = {v: i for i, v in enumerate(merges)}
-        self.pretoken_to_ids_cache = {}
+        self._pretoken_to_ids = lru_cache(maxsize=4096)(self._pretoken_to_ids_impl)
 
     @classmethod
     def from_file(cls, bpe_filepath: str, special_tokens: list[str] | None = None):
         vocab, merges = load_bpe(bpe_filepath)
         return Tokenizer(vocab, merges, special_tokens)
 
+    def _pretoken_to_ids_impl(self, pretoken: str) -> list[int]:
+        # if p is special_tokens, no need to break it to individual bytes as it is already a valid token
+        if self.special_tokens and pretoken in self.special_tokens:
+            pb = [pretoken.encode("utf-8")]
+        else:
+            pb = [bytes([b]) for b in pretoken.encode("utf-8")]
+
+        while True:
+            min_rank, ii = -1, -1
+            for i in range(len(pb) - 1):
+                if (pb[i], pb[i + 1]) in self.merges_ranks:
+                    rank = self.merges_ranks[pb[i], pb[i + 1]]
+                    if min_rank == -1 or rank < min_rank:
+                        min_rank, ii = rank, i
+            if ii < 0:
+                break
+            tmp = []
+            if ii > 0:
+                tmp.extend(pb[:ii])
+            tmp.append(pb[ii] + pb[ii + 1])
+            if ii < len(pb) - 2:
+                tmp.extend(pb[ii + 2 :])
+            pb = tmp
+
+        return [self.vocab_to_ids[b] for b in pb]
+
     def encode(self, text: str) -> list[int]:
         pretokens = str_to_pretokens(text, self.special_tokens or [])
         result = []
         for p in pretokens:
-            if p in self.pretoken_to_ids_cache:
-                result.extend(self.pretoken_to_ids_cache[p])
-                continue
-
-            # if p is special_tokens, no need to break it to individual bytes as it is already a valid token
-            if self.special_tokens and p in self.special_tokens:
-                pb = [p.encode("utf-8")]
-            else:
-                pb = [bytes([b]) for b in p.encode("utf-8")]
-
-            while True:
-                min_rank, ii = -1, -1
-                for i in range(len(pb) - 1):
-                    if (pb[i], pb[i + 1]) in self.merges_ranks:
-                        rank = self.merges_ranks[pb[i], pb[i + 1]]
-                        if min_rank == -1 or rank < min_rank:
-                            min_rank, ii = rank, i
-                if ii < 0:
-                    break
-                tmp = []
-                if ii > 0:
-                    tmp.extend(pb[:ii])
-                tmp.append(pb[ii] + pb[ii + 1])
-                if ii < len(pb) - 2:
-                    tmp.extend(pb[ii + 2 :])
-                pb = tmp
-
-            ids = [self.vocab_to_ids[b] for b in pb]
-            result.extend(ids)
-            self.pretoken_to_ids_cache[p] = ids
+            result.extend(self._pretoken_to_ids(p))
 
         return result
 
