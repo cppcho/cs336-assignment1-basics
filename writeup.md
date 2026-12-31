@@ -200,6 +200,22 @@ I think its due to the words in the OpenWebText sample is more noisy and random 
 
 **Answer:**
 
+- TinyStories-valid: ~6.87 MB/s  -> 33 hours for 852 Pile
+- OWT-valid (290 MB): ~2.42 MB/s -> 95 hours for 825GB Pile
+
+```
+start tokenizing TinyStoriesV2-GPT4-valid.txt (22502601)
+all_ids len:        5617816
+Wall clock time:    3.2748 s
+bytes/s:            6871466.26778106
+
+❯ uv run scripts/tokenizer_experiments.py
+start tokenizing owt_valid.txt (289998753)
+all_ids len:        66401098
+Wall clock time:    120.0075 s
+bytes/s:            2416504.7727370895
+```
+
 **(d)** Using your TinyStories and OpenWebText tokenizers, encode the respective training and development datasets into a sequence of integer token IDs. We'll use this later to train our language model. We recommend serializing the token IDs as a NumPy array of datatype `uint16`. Why is `uint16` an appropriate choice?
 
 *Deliverable: A one-to-two sentence response.*

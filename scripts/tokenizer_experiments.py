@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 from cs336_basics.tokenizer import Tokenizer
@@ -52,6 +53,33 @@ def tokenize(t: Tokenizer, texts: list[str]):
         print(f"bytes per token: {len(text.encode('utf-8')) / len(encoded)}")
 
 
+def measure_throughput():
+    p = Path(__file__).parent.parent.resolve() / "artifacts/owt_train_bpe.json"
+    vocab, merges = load_bpe(p)
+    t = Tokenizer(vocab, merges, special_tokens=["<|endoftext|>"])
+
+    # filename = "TinyStoriesV2-GPT4-valid.txt"
+    filename = "owt_valid.txt"
+    p = Path(__file__).parent.parent.resolve() / "data" / filename
+
+    filesize = p.stat().st_size
+
+    start_wall = time.perf_counter()
+
+    print(f"start tokenizing {filename} ({filesize})")
+
+    all_ids = []
+    with open(p, encoding="utf-8") as f:
+        all_ids = list(t.encode_iterable(f))
+
+    wall_time = time.perf_counter() - start_wall
+
+    print(f"all_ids len:        {len(all_ids)}")
+    print(f"Wall clock time:    {wall_time:.4f} s")
+    print(f"bytes/s:            {filesize / wall_time}")
+
+
 if __name__ == "__main__":
-    tokenize_ts()
-    tokenize_owt()
+    # tokenize_ts()
+    # tokenize_owt()
+    measure_throughput()
