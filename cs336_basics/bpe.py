@@ -60,7 +60,7 @@ def train_bpe(
     pair_to_pretoken_ids: dict[tuple[bytes, bytes], set[int]] = defaultdict(set)
     pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
 
-    pretoken_counts = _pretokenize(input_path, special_tokens, num_workers)
+    pretoken_counts = pretokenize_file(input_path, special_tokens, num_workers)
     for p, c in pretoken_counts.items():
         pretoken_list.append(tuple(bytes([b]) for b in p.encode("utf-8")))
         i = len(pretoken_list) - 1
@@ -121,7 +121,7 @@ def train_bpe(
     return vocab, merges
 
 
-def _pretokenize(
+def pretokenize_file(
     input_path: str | os.PathLike,
     special_tokens: list[str],
     num_workers: int,
@@ -141,7 +141,7 @@ def _pretokenize(
     if len(boundaries) > 2:
         with concurrent.futures.ProcessPoolExecutor(max_workers=num_workers) as executor:
             chunk_dicts = executor.map(
-                _pretokenize_chunk,
+                pretokenize_file_chunk,
                 itertools.repeat(input_path),
                 boundaries[:-1],
                 boundaries[1:],
@@ -151,12 +151,12 @@ def _pretokenize(
                 for pt, c in chunk_dict.items():
                     pretoken_counts[pt] += c
     elif len(boundaries) == 2:
-        pretoken_counts = _pretokenize_chunk(input_path, boundaries[0], boundaries[1], special_tokens)
+        pretoken_counts = pretokenize_file_chunk(input_path, boundaries[0], boundaries[1], special_tokens)
 
     return pretoken_counts
 
 
-def _pretokenize_chunk(
+def pretokenize_file_chunk(
     input_path: str | os.PathLike,
     start: int,
     end: int,
@@ -167,17 +167,20 @@ def _pretokenize_chunk(
         f.seek(start)
         chunk = f.read(end - start).decode("utf-8", errors="ignore")
 
+    return pretokenize_str(chunk, special_tokens)
+
+
+def pretokenize_str(s: str, special_tokens: list[str]) -> dict[str, int]:
     # handle special tokens
-    parts = [chunk]
+    parts = [s]
     if special_tokens:
         p = "|".join(regex.escape(d) for d in sorted(special_tokens, key=len, reverse=True))
-        parts = regex.split(p, chunk)
+        parts = regex.split(p, s)
 
     result: dict[str, int] = defaultdict(int)
     for part in parts:
         for match in regex.finditer(PAT, part):
             result[match.group()] += 1
-
     return result
 
 
