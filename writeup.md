@@ -154,11 +154,45 @@ Saved output to         : outputs/owt-train
 
 **Answer:**
 
+the compression ration around 3 to 4 bytes / token
+```
+# For TinyStories tokenizer
+==========
+text bytes:      241
+token count:     58
+bytes per token: 4.155172413793103
+==========
+text bytes:      809
+token count:     209
+bytes per token: 3.8708133971291865
+==========
+text bytes:      1101
+token count:     396
+bytes per token: 2.7803030303030303
+
+# OWT tokenizer
+==========
+text bytes:      241
+token count:     58
+bytes per token: 4.155172413793103
+==========
+text bytes:      809
+token count:     209
+bytes per token: 3.8708133971291865
+==========
+text bytes:      1101
+token count:     287
+bytes per token: 3.836236933797909
+```
+
 **(b)** What happens if you tokenize your OpenWebText sample with the TinyStories tokenizer? Compare the compression ratio and/or qualitatively describe what happens.
 
 *Deliverable: A one-to-two sentence response.*
 
 **Answer:**
+
+Looks like the compression ratio will be lower. (3.83 in OWT but 2.78 in tinystories)
+I think its due to the words in the OpenWebText sample is more noisy and random and does not appear in the vocab of the tinystories
 
 **(c)** Estimate the throughput of your tokenizer (e.g., in bytes/second). How long would it take to tokenize the Pile dataset (825GB of text)?
 
