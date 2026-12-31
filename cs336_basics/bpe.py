@@ -55,7 +55,7 @@ def train_bpe(
         add_vocab(bytes([i]))
 
     # split the text into pre-tokens (list of bytes -> count)
-    pretoken_list: list[tuple[bytes, ...]] = list()  # index is stable
+    pretoken_list: list[tuple[bytes, ...]] = []  # index is stable
     pretoken_id_to_counts: dict[int, int] = defaultdict(int)  # index and value is stable
     pair_to_pretoken_ids: dict[tuple[bytes, bytes], set[int]] = defaultdict(set)
     pair_counts: dict[tuple[bytes, bytes], int] = defaultdict(int)
