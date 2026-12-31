@@ -1,12 +1,12 @@
-import json
 import base64
+import json
 
 
 def main():
     with open("outputs/owt-train/bpe.json", encoding="utf-8") as f:
         data = json.load(f)
 
-        max_s = bytes()
+        max_s = b""
         for b in data["vocab"].values():
             s = base64.b64decode(b)
             if len(s) > len(max_s):

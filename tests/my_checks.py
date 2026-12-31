@@ -1,5 +1,4 @@
 from .adapters import run_train_bpe
-from .common import FIXTURES_PATH
 from cs336_basics.bpe import find_chunk_boundaries
 
 
