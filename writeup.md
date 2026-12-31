@@ -117,11 +117,34 @@ Resource requirements: ≤ 12 hours (no GPUs), ≤ 100 GB RAM
 
 **Answer:**
 
+the longest text is ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ which len = 64
+looks like when an old webpage originally in utf-8 and misread as latin-1 and resaved to utf8, empty spaces will be encoded to Ã
+and the merges keep merging the str from 1->2->4->...->64
+
 **(b)** Compare and contrast the tokenizer that you get training on TinyStories versus OpenWebText.
 
 *Deliverable: A one-to-two sentence response.*
 
 **Answer:**
+
+Took 1 and half hours with peak rss remember around 5GB, 8 workers.
+Tinystory vocab is clean while the openwebtext seems messy, noisy
+
+```
+~/dev/cs336-assignment1-basics main*
+❯ uv run ./train_bpe.py --input-path data/owt_train.txt --vocab-size 32000 --output-dir outputs/owt-train --num-workers 8
+input_path: data/owt_train.txt
+output_dir: outputs/owt-train
+vocab_size: 32000
+num_workers: 8
+special_tokens: <|endoftext|>
+
+Wall clock time         : 5492.7649 s
+CPU time                : 5447.1269 s
+Peak OS RSS (self)      : 5311.83 MB
+Peak OS RSS (children)  : 28.69 MB
+Saved output to         : outputs/owt-train
+```
 
 ### Problem (`tokenizer_experiments`): Experiments with tokenizers (4 points)
 
