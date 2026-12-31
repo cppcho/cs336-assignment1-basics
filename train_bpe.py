@@ -1,12 +1,11 @@
 import argparse
-from pathlib import Path
-import json
-import base64
-import time
 import resource
 import sys
+import time
+from pathlib import Path
 
 from cs336_basics.bpe import train_bpe
+from cs336_basics.utils import save_bpe
 
 
 def get_peak_rss_mb() -> tuple[float, float]:
@@ -15,18 +14,6 @@ def get_peak_rss_mb() -> tuple[float, float]:
     if sys.platform == "darwin":
         return self_rss / (1024 * 1024), children_rss / (1024 * 1024)
     return self_rss / 1024, children_rss / (1024 * 1024)
-
-
-def bytes_encoder(obj):
-    if isinstance(obj, bytes):
-        return base64.b64encode(obj).decode("ascii")
-    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
-
-
-def readable_bytes_encoder(obj):
-    if isinstance(obj, bytes):
-        return obj.decode("utf-8", errors="backslashreplace")
-    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
 
 
 def main():
@@ -55,11 +42,7 @@ def main():
 
     peak_rss_mb, peak_children_rss_mb = get_peak_rss_mb()
 
-    with open(args.output_dir / "bpe.json", "w") as f:
-        json.dump({"vocab": vocab, "merges": merges}, f, default=bytes_encoder, indent=2)
-
-    with open(args.output_dir / "bpe_str.json", "w", encoding="utf-8") as f:
-        json.dump({"vocab": vocab, "merges": merges}, f, default=readable_bytes_encoder, indent=2, ensure_ascii=False)
+    save_bpe(args.output_dir / "bpe.json", vocab, merges)
 
     print(f"Wall clock time         : {wall_time:.4f} s")
     print(f"CPU time                : {cpu_time:.4f} s")

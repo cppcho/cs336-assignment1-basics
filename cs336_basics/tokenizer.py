@@ -1,7 +1,13 @@
 from collections.abc import Iterable, Iterator
 
+from cs336_basics.utils import load_bpe
+
 
 class Tokenizer:
+    vocab: dict[int, bytes]
+    merges: list[tuple[bytes, bytes]]
+    special_tokens: list[str] | None
+
     def __init__(
         self, vocab: dict[int, bytes], merges: list[tuple[bytes, bytes]], special_tokens: list[str] | None = None
     ):
@@ -24,8 +30,9 @@ class Tokenizer:
         self.merges = merges
         self.special_tokens = special_tokens
 
-    def from_files(cls, bpe_filepath: str, special_tokens: list[str] | None = None):
-        pass
+    def from_file(cls, bpe_filepath: str, special_tokens: list[str] | None = None):
+        vocab, merges = load_bpe(bpe_filepath)
+        return Tokenizer(vocab, merges, special_tokens)
 
     def encode(self, text: str) -> list[int]:
         return []
